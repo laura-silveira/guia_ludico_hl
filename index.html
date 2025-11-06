@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia Lúdico Interativo: Laura e Henrique</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        #activityModal {
+            transition: opacity 0.3s ease-in-out;
+        }
+        
+        .activity-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        
+        .activity-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .activity-card.concluida {
+            opacity: 0.7;
+            border-color: #4ade80;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+    <!-- Chosen Palette: Cyber Dark -->
+    <!-- Application Structure Plan: A SPA designed for task-oriented exploration, now gamified. The core is a filterable grid of "Missions" (Activities). Users can filter missions by theme. Clicking a card opens a modal with details and a "Complete Mission" button. Progress is saved to localStorage. A stacked bar chart ("Progress Panel") dynamically visualizes completed vs. pending missions per theme. This structure encourages progression and provides clear visual feedback. -->
+    <!-- Visualization & Content Choices: 
+        1. Report Info: Activity Categories -> Goal: Navigation/Filtering -> Presentation: Button Group -> Interaction: onClick filters grid -> Justification: Intuitive UI for quest categories -> Library: Vanilla JS.
+        2. Report Info: Individual Activities -> Goal: Quick scanning, show status -> Presentation: Card Grid with status icon (🛡️/✨) -> Interaction: onClick opens modal, data-theme for filtering, 'concluida' class for styling -> Justification: Clear progress tracking -> Library: Vanilla JS.
+        3. Report Info: Activity Details -> Goal: On-demand info, enable completion -> Presentation: Modal Popup + "Complete Mission" button -> Interaction: JS populates content, Close button hides, Complete button updates state -> Justification: Core gamification loop -> Library: Vanilla JS.
+        4. Report Info: Progress per category -> Goal: Summarize progress -> Presentation: Stacked Bar Chart (replaces Doughnut) -> Interaction: Dynamically updates on mission completion -> Justification: Better visual for progress than a static doughnut -> Library: Chart.js.
+        5. Report Info: Final Note -> Goal: Encouragement -> Presentation: Static text section ("Support Point") -> Interaction: None -> Justification: Persistent supportive message -> Library: HTML/Tailwind.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="bg-gray-900 text-gray-200">
+
+    <!-- Header -->
+    <header class="bg-gray-800 shadow-lg border-b border-gray-700 p-6 md:p-8">
+        <div class="max-w-5xl mx-auto text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-indigo-400">Missão: Conexão (Nível 8)</h1>
+            <p class="mt-2 text-lg text-gray-400">Painel de Aventuras de Laura e Henrique</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-6xl mx-auto p-4 md:p-8">
+
+        <!-- Guide Summary Chart -->
+        <section class="mb-8 p-6 bg-gray-800 rounded-lg shadow-xl border border-gray-700">
+            <h2 class="text-2xl font-bold text-center text-indigo-300 mb-4">Painel de Progresso</h2>
+            <p class="text-center text-gray-400 mb-6">Acompanhe suas missões concluídas em cada área.</p>
+            <div class="chart-container">
+                <canvas id="guideSummaryChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Filters -->
+        <section class="mb-8">
+            <h2 class="text-2xl font-bold text-center text-indigo-300 mb-4">Filtrar Missões</h2>
+            <div id="filter-buttons" class="flex flex-wrap justify-center gap-2 md:gap-4">
+                <button data-filter="all" class="filter-btn bg-indigo-500 text-white font-semibold py-2 px-5 rounded-md shadow-md hover:bg-indigo-600 transition duration-200">Todas</button>
+                <button data-filter="vinculo" class="filter-btn bg-gray-700 text-gray-300 font-semibold py-2 px-5 rounded-md shadow-md hover:bg-gray-600 transition duration-200">Vínculo</button>
+                <button data-filter="frustracao" class="filter-btn bg-gray-700 text-gray-300 font-semibold py-2 px-5 rounded-md shadow-md hover:bg-gray-600 transition duration-200">Frustração</button>
+                <button data-filter="empatia" class="filter-btn bg-gray-700 text-gray-300 font-semibold py-2 px-5 rounded-md shadow-md hover:bg-gray-600 transition duration-200">Empatia</button>
+                <button data-filter="energia" class="filter-btn bg-gray-700 text-gray-300 font-semibold py-2 px-5 rounded-md shadow-md hover:bg-gray-600 transition duration-200">Energia</button>
+            </div>
+        </section>
+
+        <!-- Activity Grid -->
+        <section id="activity-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        </section>
+
+        <!-- Final Note -->
+        <section class="mt-12 p-6 md:p-8 bg-gray-800 rounded-lg shadow-xl border border-gray-700">
+            <h2 class="text-2xl font-bold text-indigo-300 mb-4">Ponto de Apoio</h2>
+            <div class="space-y-4 text-gray-400">
+                <p>Seja gentil consigo mesma. Você está reaprendendo a se relacionar e a demonstrar afeto de uma forma que não foi natural para você. O seu amor se manifesta no seu cuidado diário, na sua preocupação, na busca por terapia para ele, no seu esforço em manter o pai presente. <strong class="text-indigo-400">Isso é afeto.</strong></p>
+                <p>O Henrique tem sorte de ter você. O caminho do autoconhecimento dele passa também pelo seu. Vocês estão nessa juntos.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal -->
+    <div id="activityModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden opacity-0" onclick="closeModal()">
+        <div id="modalContent" class="bg-gray-800 rounded-lg shadow-2xl p-6 md:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-gray-700" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modalTitle" class="text-3xl font-bold text-indigo-400"></h2>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-white text-3xl">&times;</button>
+            </div>
+            <div id="modalBody" class="space-y-4 text-gray-300">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const initialActivities = [
+            {
+                id: 1,
+                title: "O Nosso Minuto Especial",
+                theme: "vinculo",
+                oque: "Um tempo curto, mas 100% focado. Como você trabalha em casa, é fácil estar 'perto' o dia todo, mas não 'presente'.",
+                como: "Combine com ele que, 3 vezes ao dia (ex: depois do café, depois do almoço, antes de dormir), vocês terão 'O Nosso Minuto Especial'. Nesses 60 segundos (ou 5 minutos, o que funcionar), vocês param tudo.",
+                opcoes: [
+                    "<strong>'Caça ao Elogio':</strong> Cada um tem que falar uma coisa que admira no outro.",
+                    "<strong>'Conexão Ocular':</strong> Apenas sentem um de frente para o outro e tentem ficar 1 minuto se olhando sem rir (spoiler: vocês vão rir, e é ótimo).",
+                    "<strong>'O Abraço de Urso':</strong> Um abraço forte e contado. 'Vamos contar até 10 bem apertado!'"
+                ]
+            },
+            {
+                id: 2,
+                title: "Afeto em Ação",
+                theme: "vinculo",
+                oque: "Usar a energia dele como veículo para o afeto. Se o carinho mais 'parado' é difícil para você, use o movimento.",
+                como: "Peça para ele te <strong>ensinar um golpe de Taekwondo</strong>. Deixe ele te corrigir. Isso o coloca no papel de professor (ótimo para a autoestima) e cria uma conexão física e focada. <br><br> Criem <strong>'checkpoints' de 'High-Fives' (Toca Aqui!)</strong> na casa. Toda vez que ele passar pela porta da cozinha, ele tem que te dar um 'toca aqui' criativo (com giro, duplo, etc.). <br><br> <strong>Guerra de Almofadas:</strong> 5 minutos de 'guerra' liberada na sala. É perfeito para gastar energia e dar risada (que é uma forma de afeto).",
+                opcoes: null
+            },
+            {
+                id: 3,
+                title: "O Pote da Gratidão",
+                theme: "frustracao",
+                oque: "Um pote de vidro ou caixa onde vocês guardam coisas boas.",
+                como: "Deixe um bloco de papel pequeno ao lado. Todo dia, antes de dormir, cada um (você, ele e a Isley) escreve UMA coisa boa que aconteceu no dia. Pode ser 'comi macarrão no almoço' ou 'ganhei um abraço'.",
+                extra: "<strong>O Pulo do Gato:</strong> Quando o Henrique tiver uma crise de frustração ('mas eu queria o brinquedo X!'), valide o sentimento ('Eu sei que você queria, é chato não ter o que a gente quer'), e *depois* que ele se acalmar, sugira: 'Vamos ler 3 papeizinhos do pote da gratidão? Só pra gente lembrar das coisas boas.'"
+            },
+            {
+                id: 4,
+                title: "O Cantinho da Calma (Não é Castigo!)",
+                theme: "frustracao",
+                oque: "Um espaço físico na casa para onde ele (ou você!) pode ir quando a frustração ou a raiva estiver subindo.",
+                como: "Montem *juntos* esse canto. Coloquem almofadas, papéis para ele amassar ou rasgar (isso é ótimo!), giz de cera para rabiscar a raiva, um massageador, ou aqueles brinquedos sensoriais (stress balls).",
+                extra: "<strong>Como usar:</strong> Quando perceber que ele está ficando frustrado, diga com calma: 'Estou vendo que você está ficando chateado. Você acha que o Cantinho da Calma te ajudaria agora?' É um lugar para se *regular*, não para ser *punido*."
+            },
+            {
+                id: 5,
+                title: "Detetive de Sentimentos",
+                theme: "empatia",
+                oque: "Usar histórias para treinar a leitura de cenário.",
+                como: "Quando estiverem assistindo a um filme ou lendo um livro, pause a cena e pergunte:",
+                opcoes: [
+                    "'O que você acha que o personagem X está sentindo agora?'",
+                    "'Por que você acha que ele fez isso?'",
+                    "'O que *você* faria no lugar dele?'",
+                    "'Olha a cara da personagem Y. Você acha que ela gostou do que o X fez?'"
+                ]
+            },
+            {
+                id: 6,
+                title: "A Balança do Valor: Coisas vs. Momentos",
+                theme: "empatia",
+                oque: "Uma atividade visual para diferenciar valor material de valor afetivo.",
+                como: "Pegue uma folha e desenhe uma balança. De um lado, escreva 'COISAS' (ex: tênis da marca, celular, brinquedo novo). Do outro, 'MOMENTOS' (ex: tarde no parque, guerra de almofada, visita ao pai, pizza com as mães).",
+                extra: "<strong>A Conversa:</strong> Conversem sobre o que 'pesa' mais. 'O que te deixa feliz por mais tempo? O tênis novo ou a lembrança da nossa viagem?' Não é sobre dizer que 'coisas' são ruins, mas sobre mostrar que 'momentos' são mais valiosos e duradouros."
+            },
+            {
+                id: 7,
+                title: "Pausas de Energia (Brain Breaks)",
+                theme: "energia",
+                oque: "Pequenas pausas no seu dia de trabalho para canalizar a energia dele.",
+                como: "Coloque um alarme no seu celular para tocar a cada 1h30. Quando tocar, são '5 Minutos de Loucura'.",
+                opcoes: [
+                    "<strong>'Desafio do Polichinelo':</strong> 'Quem faz mais polichinelos em 1 minuto?'",
+                    "<strong>'O Chão é Lava':</strong> Ele tem que atravessar a sala sem tocar no chão.",
+                    "<strong>'Dança Maluca':</strong> Coloque uma música alta e dancem da forma mais esquisita possível por 3 minutos."
+                ]
+            }
+        ];
+
+        let activitiesData = [];
+        let chartInstance = null;
+        let currentActivityId = null;
+
+        const activityGrid = document.getElementById('activity-grid');
+        const modal = document.getElementById('activityModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const filterButtonsContainer = document.getElementById('filter-buttons');
+
+        function saveProgress() {
+            localStorage.setItem('lauraHenriqueProgress', JSON.stringify(activitiesData));
+        }
+
+        function loadProgress() {
+            const savedProgress = localStorage.getItem('lauraHenriqueProgress');
+            if (savedProgress) {
+                const parsedProgress = JSON.parse(savedProgress);
+                activitiesData = initialActivities.map(initActivity => {
+                    const savedActivity = parsedProgress.find(a => a.id === initActivity.id);
+                    return savedActivity ? { ...initActivity, ...savedActivity } : { ...initActivity, concluida: false };
+                });
+            } else {
+                activitiesData = initialActivities.map(a => ({ ...a, concluida: false }));
+            }
+        }
+
+        function createActivityCard(activity) {
+            const card = document.createElement('div');
+            card.className = 'activity-card relative bg-gray-800 rounded-lg shadow-lg p-6 cursor-pointer border border-gray-700 hover:border-indigo-500';
+            card.classList.toggle('concluida', activity.concluida);
+            card.dataset.theme = activity.theme;
+            card.dataset.id = activity.id;
+
+            let themeLabel = '';
+            switch(activity.theme) {
+                case 'vinculo': themeLabel = 'Vínculo'; break;
+                case 'frustracao': themeLabel = 'Frustração'; break;
+                case 'empatia': themeLabel = 'Empatia'; break;
+                case 'energia': themeLabel = 'Energia'; break;
+            }
+
+            card.innerHTML = `
+                <span class="status-icon text-2xl absolute top-4 right-4">${activity.concluida ? '✨' : '🛡️'}</span>
+                <span class="inline-block bg-indigo-200 text-indigo-900 text-xs font-semibold px-3 py-1 rounded-full mb-3">${themeLabel}</span>
+                <h3 class="text-xl font-bold text-gray-100 mb-2">${activity.title}</h3>
+                <p class="text-gray-300">${activity.oque}</p>
+            `;
+            
+            card.addEventListener('click', () => openModal(activity.id));
+            return card;
+        }
+
+        function populateGrid(filter = 'all') {
+            activityGrid.innerHTML = '';
+            const filteredActivities = (filter === 'all')
+                ? activitiesData
+                : activitiesData.filter(a => a.theme === filter);
+
+            filteredActivities.forEach(activity => {
+                const card = createActivityCard(activity);
+                activityGrid.appendChild(card);
+            });
+        }
+
+        function openModal(id) {
+            currentActivityId = id;
+            const activity = activitiesData.find(a => a.id === id);
+            if (!activity) return;
+
+            modalTitle.textContent = activity.title;
+            
+            let bodyHtml = `<p><strong>O que é?</strong><br>${activity.oque}</p>`;
+            bodyHtml += `<p class="mt-4"><strong>Como fazer?</strong><br>${activity.como}</p>`;
+
+            if (activity.opcoes) {
+                bodyHtml += `<p class="mt-4"><strong>Opções:</strong></p><ul class="list-disc list-inside pl-4 space-y-1">`;
+                activity.opcoes.forEach(opt => {
+                    bodyHtml += `<li>${opt}</li>`;
+                });
+                bodyHtml += `</ul>`;
+            }
+
+            if (activity.extra) {
+                bodyHtml += `<p class="mt-4">${activity.extra}</p>`;
+            }
+
+            modalBody.innerHTML = bodyHtml;
+            modalBody.appendChild(createCompleteButton(activity.concluida));
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => modal.classList.remove('opacity-0'), 10);
+        }
+
+        function createCompleteButton(isConcluida) {
+            const btn = document.createElement('button');
+            btn.id = 'completeMissionBtn';
+            btn.textContent = isConcluida ? 'Missão Concluída!' : 'Concluir Missão';
+            btn.disabled = isConcluida;
+            
+            let classes = 'mt-6 w-full font-bold py-3 px-6 rounded-lg transition duration-200';
+            if (isConcluida) {
+                classes += ' bg-gray-600 text-gray-400 cursor-not-allowed';
+            } else {
+                classes += ' bg-green-500 hover:bg-green-600 text-white';
+            }
+            btn.className = classes;
+
+            if (!isConcluida) {
+                btn.addEventListener('click', completeMission);
+            }
+            return btn;
+        }
+
+        function completeMission() {
+            const activity = activitiesData.find(a => a.id === currentActivityId);
+            if (activity) {
+                activity.concluida = true;
+            }
+            saveProgress();
+            
+            const currentFilter = document.querySelector('.filter-btn[data-filter].bg-indigo-500').dataset.filter;
+            populateGrid(currentFilter);
+            
+            initOrUpdateChart();
+            closeModal();
+        }
+
+        function closeModal() {
+            modal.classList.add('opacity-0');
+            document.body.style.overflow = 'auto';
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        filterButtonsContainer.addEventListener('click', (e) => {
+            if (e.target.tagName === 'BUTTON') {
+                const filter = e.target.dataset.filter;
+                
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.classList.remove('bg-indigo-500', 'text-white');
+                    btn.classList.add('bg-gray-700', 'text-gray-300');
+                });
+                
+                e.target.classList.add('bg-indigo-500', 'text-white');
+                e.target.classList.remove('bg-gray-700', 'text-gray-300');
+                
+                populateGrid(filter);
+            }
+        });
+
+        closeModalBtn.addEventListener('click', closeModal);
+
+        function initOrUpdateChart() {
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            const themes = ['vinculo', 'frustracao', 'empatia', 'energia'];
+            const labels = ['Vínculo', 'Frustração', 'Empatia', 'Energia'];
+            const concluidasData = [];
+            const pendentesData = [];
+
+            themes.forEach(theme => {
+                const themeActivities = activitiesData.filter(a => a.theme === theme);
+                const concluidas = themeActivities.filter(a => a.concluida).length;
+                concluidasData.push(concluidas);
+                pendentesData.push(themeActivities.length - concluidas);
+            });
+
+            const ctx = document.getElementById('guideSummaryChart').getContext('2d');
+            const data = {
+                labels: labels,
+                datasets: [
+                {
+                    label: 'Missões Concluídas',
+                    data: concluidasData,
+                    backgroundColor: '#4F46E5', 
+                },
+                {
+                    label: 'Missões Pendentes',
+                    data: pendentesData,
+                    backgroundColor: '#4B5563',
+                }
+            ]
+            };
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { 
+                            stacked: true,
+                            ticks: { color: '#D1D5DB' },
+                            grid: { color: '#374151' }
+                        },
+                        y: { 
+                            stacked: true, 
+                            beginAtZero: true,
+                            ticks: { 
+                                color: '#D1D5DB',
+                                stepSize: 1
+                            },
+                            grid: { color: '#374151' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    size: 14,
+                                    family: 'Inter'
+                                },
+                                color: '#D1D5DB'
+                            }
+                        },
+                        tooltip: {
+                            titleColor: '#E5E7EB',
+                            bodyColor: '#E5E7EB',
+                            titleFont: {
+                                size: 16,
+                                family: 'Inter'
+                            },
+                            bodyFont: {
+                                size: 14,
+                                family: 'Inter'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProgress();
+            populateGrid();
+            initOrUpdateChart();
+        });
+
+    </script>
+</body>
+</html>
